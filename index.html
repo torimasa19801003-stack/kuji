@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ランクくじ</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:#111;color:#fff;font-family:sans-serif;touch-action:manipulation;user-select:none}
+  #btn{width:70vmin;height:70vmin;max-width:360px;max-height:360px;border-radius:50%;border:0;background:#e63946;color:#fff;font-size:2rem;font-weight:bold;cursor:pointer}
+  #btn:active{transform:scale(.95)}
+  #result{font-size:4rem;font-weight:bold;min-height:1.2em}
+  #info{font-size:.8rem;color:#aaa;text-align:center}
+  .N{color:#aaa}.R{color:#6cf}.SR{color:#6f6}.SSR{color:#fd0}.UR{color:#f6f}.UZ{color:#f80}
+  .tokusho{color:#f33;animation:b .4s infinite alternate}
+  @keyframes b{to{transform:scale(1.2)}}
+</style>
+</head>
+<body>
+<button id="btn">タッチして<br>くじを引く</button>
+<div id="result"></div>
+<div id="info">N 30% / R 30% / SR 25% / SSR 10% / UR 4% / UZ 0.9% / 特賞 0.1%</div>
+<script>
+const TIERS=[["N",300],["R",300],["SR",250],["SSR",100],["UR",40],["UZ",9],["特賞",1]];
+function draw(){
+  const total=TIERS.reduce((s,t)=>s+t[1],0);
+  let n=crypto.getRandomValues(new Uint32Array(1))[0]%total;
+  for(const [name,w] of TIERS){if(n<w)return name;n-=w;}
+}
+const r=document.getElementById("result");
+document.getElementById("btn").addEventListener("click",()=>{
+  const name=draw();
+  r.textContent=name;
+  r.className=name==="特賞"?"tokusho":name;
+  if(name==="特賞"&&navigator.vibrate)navigator.vibrate([200,100,200,100,400]);
+});
+</script>
+</body>
+</html>
