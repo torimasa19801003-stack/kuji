@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -48,6 +48,8 @@
   body.a4{animation:glitch .25s infinite}
   body.a4 .base{background:#111}
   #creep{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000d;color:#f00;font-size:2.2rem;font-weight:bold;text-align:center;z-index:9;pointer-events:none}
+  .ex{color:#f00;text-shadow:2px 0 #0ff,-2px 0 #f0f;animation:glitch .3s infinite}
+  .card.exc{background:#300;box-shadow:0 0 8px #f00}
   @keyframes shake{0%{transform:translate(-2px,1px)}50%{transform:translate(2px,-1px)}100%{transform:translate(-1px,-2px)}}
   @keyframes glitch{0%{transform:translate(0)}25%{transform:translate(-4px,2px) skewX(2deg);filter:hue-rotate(90deg)}50%{transform:translate(3px,-2px)}75%{transform:translate(-2px,-3px) skewX(-2deg);filter:invert(1)}100%{transform:translate(0)}}
 </style>
@@ -79,8 +81,19 @@ const TIERS=[
  {r:"SSR",w:100,c:"#f5c400",cls:"SSR",items:["🍣 回らない寿司券","🎫 温泉ペア旅行券","📱 スマホ","🎁 ギフトカード"]},
  {r:"UR",w:40,c:"#e040e0",cls:"UR",items:["💻 ノートPC","🚲 電動自転車","📺 大型テレビ"]},
  {r:"UZ",w:9,c:"#ff8000",cls:"UZ",items:["✈️ 海外旅行券","🏍️ バイク"]},
- {r:"特賞",w:1,c:"#ff2a2a",cls:"tok",items:["🚗 新車"]}
+ {r:"特賞",w:1,c:"#ff2a2a",cls:"tok",items:["🚗 新車"]},
+ {r:"異",w:0,c:"#a00",cls:"ex",items:["👁️ 見ているもの","🕯️ 消えない灯り","🪞 もうひとりの君","🗝️ 開かない鍵"]}
 ];
+const SPECIAL=TIERS[TIERS.length-1];
+// 異変中(9回目以降)は25%、13回目は未入手なら確定で特別なものが出る
+function pickSpecial(){
+  const n=spins+1;
+  if(n<9)return null;
+  const missing=SPECIAL.items.filter(i=>!owned[i]);
+  if(!(Math.random()<.25||(n===13&&missing.length)))return null;
+  const pool=missing.length?missing:SPECIAL.items;
+  return {t:SPECIAL,item:pool[rnd(pool.length)]};
+}
 const KEY="kuji-dex-v1";
 let owned=JSON.parse(localStorage.getItem(KEY)||"{}");
 const rnd=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
@@ -102,18 +115,18 @@ for(let i=0;i<14;i++){
 
 let spins=0;
 const MSGS={5:"……何か、おかしい",8:"玉が こっちを 見ている",11:"もう 回さないで",14:"にがさない"};
-function anomaly(n){
+function anomaly(n,special){
   document.body.classList.toggle("a1",n>=3);
   document.body.classList.toggle("a2",n>=6);
   document.body.classList.toggle("a3",n>=9);
   document.body.classList.toggle("a4",n>=12);
-  const m=MSGS[n]||(n>14&&n%3===0?"にがさない":null);
+  const m=special?"……「異」が 落ちてきた":(MSGS[n]||(n>14&&n%3===0?"にがさない":null));
   if(m){
     const c=document.getElementById("creep");c.textContent=m;c.style.display="flex";
     if(navigator.vibrate)navigator.vibrate([100,50,100]);
     setTimeout(()=>c.style.display="none",1500);
   }
-  if(n>=9)res.querySelector(".name").textContent=res.querySelector(".name").textContent.replace(/./g,(ch,i)=>Math.random()<.3?"■":ch);
+  if(n>=9&&!special)res.querySelector(".name").textContent=res.querySelector(".name").textContent.replace(/./g,(ch,i)=>Math.random()<.3?"■":ch);
 }
 let busy=false;
 const handle=document.getElementById("handle"),drum=document.getElementById("drum"),drop=document.getElementById("drop"),res=document.getElementById("result");
@@ -121,7 +134,7 @@ handle.addEventListener("click",()=>{
   if(busy)return; busy=true;
   res.innerHTML="";
   drum.classList.add("spin");handle.classList.add("spin");
-  const {t,item}=draw();
+  const {t,item}=pickSpecial()||draw();
   setTimeout(()=>{
     drum.classList.remove("spin");handle.classList.remove("spin");
     drop.style.background=t.c;drop.classList.remove("fall");void drop.offsetWidth;drop.classList.add("fall");
@@ -130,7 +143,7 @@ handle.addEventListener("click",()=>{
       owned[item]=(owned[item]||0)+1;
       localStorage.setItem(KEY,JSON.stringify(owned));
       res.innerHTML=`<div class="rank ${t.cls}">${t.r}</div><div class="name">${item}</div>${isNew?'<div class="new">★ NEW! 図鑑に登録</div>':''}`;
-      anomaly(++spins);
+      anomaly(++spins,t===SPECIAL);
       if(t.r==="特賞"&&navigator.vibrate)navigator.vibrate([200,100,200,100,400]);
       busy=false;
     },750);
@@ -144,7 +157,7 @@ function renderDex(){
     h+=`<div class="sec"><h2 class="${t.cls}">${t.r} (${c}/${t.items.length})</h2><div class="grid">`;
     for(const i of t.items){
       const [e,...rest]=i.split(" ");const n=rest.join(" ");
-      h+=owned[i]?`<div class="card"><div class="e">${e}</div>${n}<br>×${owned[i]}</div>`
+      h+=owned[i]?`<div class="card${t===SPECIAL?" exc":""}"><div class="e">${e}</div>${n}<br>×${owned[i]}</div>`
                  :`<div class="card lock"><div class="e">❓</div>???</div>`;
     }
     h+="</div></div>";
